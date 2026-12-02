@@ -1,9 +1,10 @@
+import { pageHead } from "@/components/route-meta";
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell, RequireRole } from "@/components/app-shell";
 import { ADMIN_NAV } from "@/components/admin-nav";
 import { useAuditLog } from "@/hooks/use-api";
 
-export const Route = createFileRoute("/admin/audit")({ head: () => ({ meta: [{ title: "Audit Log | Kids Parliament Results" }] }), component: AdminAuditRoute });
+export const Route = createFileRoute("/admin/audit")({ head: () => pageHead("School Activity Log", "Review recorded changes to examination scores and school records."), component: AdminAuditRoute });
 
 function AdminAuditRoute() {
   const { data: logs } = useAuditLog({});

@@ -1,3 +1,4 @@
+import { pageHead } from "@/components/route-meta";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Printer } from "lucide-react";
@@ -9,7 +10,7 @@ import { SlipView } from "@/components/slip-view";
 import { Button } from "@/components/ui/button";
 import { printPage } from "@/lib/export";
 
-export const Route = createFileRoute("/admin/slips")({ head: () => ({ meta: [{ title: "Result Slips | Kids Parliament Results" }] }), component: AdminSlipsRoute });
+export const Route = createFileRoute("/admin/slips")({ head: () => pageHead("Student Result Slips", "View and print official student examination result slips."), component: AdminSlipsRoute });
 
 function AdminSlipsRoute() {
   const { data: periods } = usePeriods(); const { data: classes } = useClasses();
