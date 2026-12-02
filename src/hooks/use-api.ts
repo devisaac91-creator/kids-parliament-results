@@ -1,5 +1,5 @@
 // Screens access the replaceable API only through these hooks.
-import { useMutation, useSuspenseQuery, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
+import { useMutation, useSuspenseQueries, useSuspenseQuery, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, errorMessage } from '@/api';
 import type { AuditFilter, StudentFilter } from '@/api/types';
@@ -13,6 +13,12 @@ export const useAssignments = (teacherId?: string) => useSuspenseQuery({ queryKe
 export const usePeriods = () => useSuspenseQuery({ queryKey: ['periods'], queryFn: () => api.examPeriods.list() });
 export const useProgress = (periodId?: string) => useSuspenseQuery({ queryKey: ['progress', periodId], queryFn: () => periodId ? api.scores.progress(periodId) : Promise.resolve([]) });
 export const useScores = (periodId?: string, classId?: string, subjectId?: string) => useSuspenseQuery({ queryKey: ['scores', periodId, classId, subjectId ?? 'all'], queryFn: () => periodId && classId ? api.scores.list({ periodId, classId, subjectId }) : Promise.resolve([]) });
+export const useScoresForClasses = (periodId: string | undefined, classIds: string[]) => useSuspenseQueries({
+  queries: classIds.map((classId) => ({
+    queryKey: ['scores', periodId, classId, 'all'],
+    queryFn: () => periodId ? api.scores.list({ periodId, classId }) : Promise.resolve([]),
+  })),
+});
 export const useSubjectReport = (periodId?: string, classId?: string, subjectId?: string) => useSuspenseQuery({ queryKey: ['report-subject', periodId, classId, subjectId], queryFn: () => periodId && classId && subjectId ? api.reports.subject({ periodId, classId, subjectId }) : Promise.resolve(null) });
 export const useClassAnalysis = (periodId?: string, classId?: string) => useSuspenseQuery({ queryKey: ['report-class', periodId, classId], queryFn: () => periodId && classId ? api.reports.classAnalysis({ periodId, classId }) : Promise.resolve(null) });
 export const useClassSlips = (periodId?: string, classId?: string) => useSuspenseQuery({ queryKey: ['slips', periodId, classId], queryFn: () => periodId && classId ? api.slips.forClass({ periodId, classId }) : Promise.resolve([]) });
