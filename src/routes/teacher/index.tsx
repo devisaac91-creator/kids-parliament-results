@@ -1,3 +1,4 @@
+import { pageHead } from "@/components/route-meta";
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell, RequireRole } from "@/components/app-shell";
 import { TeacherDashboard } from "@/components/screens/dashboard";
@@ -9,7 +10,7 @@ const TEACHER_NAV = [
 ];
 
 export const Route = createFileRoute("/teacher/")({
-  head: () => ({ meta: [{ title: "Teacher Dashboard | Kids Parliament Results" }] }),
+  head: () => pageHead("Teacher Class Dashboard", "View assigned classes and examination score entry progress."),
   component: TeacherIndexRoute,
 });
 

@@ -1,3 +1,4 @@
+import { pageHead } from "@/components/route-meta";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AppShell, RequireRole } from "@/components/app-shell";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export const Route = createFileRoute("/admin/settings")({ head: () => ({ meta: [{ title: "System Settings | Kids Parliament Results" }] }), component: AdminSettingsRoute });
+export const Route = createFileRoute("/admin/settings")({ head: () => pageHead("School and Grading Settings", "Manage school identity, signatory and examination grading settings."), component: AdminSettingsRoute });
 
 function AdminSettingsRoute() {
   const { data: initialSettings } = useSettings();

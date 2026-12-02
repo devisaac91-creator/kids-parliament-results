@@ -1,13 +1,9 @@
+import { pageHead } from "@/components/route-meta";
 import { createFileRoute } from "@tanstack/react-router";
 import { ParentPage } from "@/components/screens/public";
 
 export const Route = createFileRoute("/parent")({
-  head: () => ({
-    meta: [
-      { title: "Parent Portal | Kids Parliament Results" },
-      { name: "description", content: "Check student examination results" },
-    ],
-  }),
+  head: () => pageHead("Parent Results Portal", "View published student examination results at Kids Parliament Educational Centre."),
   component: ParentRoute,
 });
 

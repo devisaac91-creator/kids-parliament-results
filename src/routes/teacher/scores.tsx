@@ -1,3 +1,4 @@
+import { pageHead } from "@/components/route-meta";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell, RequireRole } from "@/components/app-shell";
@@ -6,7 +7,7 @@ import { Picker, periodOptions, classOptions, subjectOptions } from "@/component
 import { ScoreEntry } from "@/components/score-entry";
 
 const TEACHER_NAV = [{ to: "/teacher", label: "My Classes", exact: true }, { to: "/teacher/scores", label: "Enter Scores" }, { to: "/teacher/reports", label: "Subject Report" }];
-export const Route = createFileRoute("/teacher/scores")({ head: () => ({ meta: [{ title: "Enter Marks | Kids Parliament Results" }] }), component: TeacherScoresRoute });
+export const Route = createFileRoute("/teacher/scores")({ head: () => pageHead("Teacher Score Entry", "Enter examination marks for assigned classes and subjects."), component: TeacherScoresRoute });
 
 function TeacherScoresRoute() {
   const { data: me } = useMe();

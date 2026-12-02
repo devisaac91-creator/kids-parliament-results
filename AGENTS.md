@@ -33,5 +33,6 @@ use the editor.
 - Render mock-dependent content after hydration because localStorage sessions exist only in the browser; use Query suspense boundaries for initial reads.
 - Use TanStack file routes with shared role layouts and URL search parameters for filters; the template's router is fixed.
 - Load the spreadsheet library only for import/export so phone users do not download it on initial navigation.
+- Build styled score workbooks in a lazy ExcelJS export module from a sanitized same-origin header-only template, with cached formula results and full recalculation; this preserves school formatting on Vercel without shipping sample student data or slowing navigation.
 - Target Vercel with Nitro's `vercel` preset only when `VERCEL` is set, preserving Lovable's Cloudflare build elsewhere; Neon credentials must remain server-only.
 - Keep server API code in `server/`, never a root `api/` folder: Vercel would build it as a second, conflicting function beside the Nitro output.

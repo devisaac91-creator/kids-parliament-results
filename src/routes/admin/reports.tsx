@@ -1,3 +1,4 @@
+import { pageHead } from "@/components/route-meta";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Printer } from "lucide-react";
@@ -9,7 +10,7 @@ import { ReportView } from "@/components/report-view";
 import { Button } from "@/components/ui/button";
 import { printPage } from "@/lib/export";
 
-export const Route = createFileRoute("/admin/reports")({ head: () => ({ meta: [{ title: "Class Performance Reports | Kids Parliament" }] }), component: AdminReportsRoute });
+export const Route = createFileRoute("/admin/reports")({ head: () => pageHead("Class Performance Reports", "Review class subject performance and examination analysis."), component: AdminReportsRoute });
 
 function AdminReportsRoute() {
   const { data: periods } = usePeriods(); const { data: classes } = useClasses();

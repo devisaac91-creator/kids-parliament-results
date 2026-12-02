@@ -1,3 +1,4 @@
+import { pageHead } from "@/components/route-meta";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Printer } from "lucide-react";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { printPage } from "@/lib/export";
 
 const TEACHER_NAV = [{ to: "/teacher", label: "My Classes", exact: true }, { to: "/teacher/scores", label: "Enter Scores" }, { to: "/teacher/reports", label: "Subject Report" }];
-export const Route = createFileRoute("/teacher/reports")({ head: () => ({ meta: [{ title: "Subject Performance Report | Kids Parliament" }] }), component: TeacherReportsRoute });
+export const Route = createFileRoute("/teacher/reports")({ head: () => pageHead("Teacher Subject Reports", "Review examination performance for assigned subjects and classes."), component: TeacherReportsRoute });
 
 function TeacherReportsRoute() {
   const { data: me } = useMe(); const { data: assignments } = useAssignments(me?.id); const { data: periods } = usePeriods(); const { data: classes } = useClasses();
