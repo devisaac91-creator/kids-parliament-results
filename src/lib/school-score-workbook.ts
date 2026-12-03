@@ -60,7 +60,6 @@ function copyTemplateSheet(
       const targetCell = targetRow.getCell(columnNumber);
       targetCell.value = sourceCell.value;
       targetCell.style = structuredClone(sourceCell.style);
-      if (sourceCell.note) targetCell.note = structuredClone(sourceCell.note);
     }
   }
   for (const merge of template.model.merges ?? []) sheet.mergeCells(merge);
@@ -78,6 +77,8 @@ export async function buildSchoolScoreWorkbook(input: SchoolScoreExport, templat
     bytes = await response.arrayBuffer();
   }
   await workbook.xlsx.load(bytes);
+  // Comments (VML notes) from ExcelJS make desktop Excel "repair" the file and drop all rows, so strip them.
+  workbook.worksheets.forEach((sheet) => sheet.eachRow({ includeEmpty: true }, (row) => row.eachCell({ includeEmpty: true }, (cell) => { if (cell.note) cell.note = undefined as never; })));
   const template = workbook.worksheets[0];
   if (!template) throw new Error("The school Excel template is missing its worksheet.");
   const usedNames = new Set<string>();
@@ -111,7 +112,6 @@ export async function buildSchoolScoreWorkbook(input: SchoolScoreExport, templat
         cell.font = { ...sheet.getCell("F5").font, bold: false };
         cell.border = sheet.getCell("F5").border;
         cell.alignment = { vertical: "middle", horizontal: Number(cell.col) === 5 ? "left" : "center", wrapText: true };
-        if (cell.value === "ABS") cell.note = "Absent; not a numeric mark.";
       });
       sheet.getCell(`B${rowNumber}`).numFmt = "dd/mm/yyyy";
       sheet.getCell(`C${rowNumber}`).value = { formula: `IF(B${rowNumber}="","${year}",TEXT(B${rowNumber},"YYYY"))`, result: year };
@@ -121,12 +121,11 @@ export async function buildSchoolScoreWorkbook(input: SchoolScoreExport, templat
         const cell = sheet.getCell(`${rank === 1 ? "P" : "Q"}${rowNumber}`);
         cell.value = {
           formula: `IF(COUNT($J${rowNumber}:$O${rowNumber})<${rank},"",LARGE($J${rowNumber}:$O${rowNumber},${rank}))`,
-          result: numericOthers[rank - 1] ?? "",
+          ...(numericOthers[rank - 1] === undefined ? {} : { result: numericOthers[rank - 1] }),
         };
         cell.font = { ...sheet.getCell("F5").font, bold: true };
         cell.border = sheet.getCell("F5").border;
         cell.alignment = { vertical: "middle", horizontal: "center" };
-        cell.note = "Automatically selects from RME, Twi, Career Technology, French, Computing and Creative Arts only. Core subjects are excluded.";
       }
     });
     sheet.views = [{ state: "frozen", xSplit: 5, ySplit: 5, showGridLines: false }];

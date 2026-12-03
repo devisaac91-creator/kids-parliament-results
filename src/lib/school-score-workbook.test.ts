@@ -30,7 +30,7 @@ describe("school Excel best-two rules", () => {
   it("keeps a numeric zero and leaves the second result blank when only one mark is entered", async () => {
     const workbook = await build({ rme: 0 });
     expect(workbook.worksheets[0]?.getCell("P6").result).toBe(0);
-    expect(workbook.worksheets[0]?.getCell("Q6").result).toBe("");
+    expect(workbook.worksheets[0]?.getCell("Q6").result).toBeUndefined();
   });
   it("creates a formatted worksheet for every class", async () => {
     const workbook = await buildSchoolScoreWorkbook({
