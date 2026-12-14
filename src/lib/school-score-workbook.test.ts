@@ -1,10 +1,8 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildSchoolScoreWorkbook } from "./school-score-workbook";
 import type { Score, StoredScoreValue, Student } from "@/types";
 
 const student: Student = { id: "test-student", fullName: "Test Student", gender: "F", classId: "basic9", parentCode: "", status: "active", createdAt: "2026-12-02" };
-const template = readFileSync("public/downloads/school-scores-template.xlsx");
 async function build(values: Record<string, StoredScoreValue>) {
   const scores: Score[] = Object.entries(values).map(([subjectId, value]) => ({ id: subjectId, studentId: student.id, subjectId, periodId: "exam", value, updatedAt: "2026-12-02", updatedBy: "admin" }));
   return buildSchoolScoreWorkbook({
@@ -12,7 +10,7 @@ async function build(values: Record<string, StoredScoreValue>) {
     period: { id: "exam", name: "November 2026", month: "2026-11", status: "open", createdAt: "2026-11-01" },
     schoolName: "Kids Parliament Educational Centre",
     examDate: "2026-11-16",
-  }, Uint8Array.from(template).buffer);
+  });
 }
 
 describe("school Excel best-two rules", () => {
@@ -32,6 +30,11 @@ describe("school Excel best-two rules", () => {
     expect(workbook.worksheets[0]?.getCell("P6").result).toBe(0);
     expect(workbook.worksheets[0]?.getCell("Q6").result).toBeUndefined();
   });
+  it("records an absent student as 0 and counts it toward best two", async () => {
+    const workbook = await build({ rme: "absent", comp: 60 });
+    expect(workbook.worksheets[0]?.getCell("J6").value).toBe(0);
+    expect(workbook.worksheets[0]?.getCell("Q6").result).toBe(0);
+  });
   it("creates a formatted worksheet for every class", async () => {
     const workbook = await buildSchoolScoreWorkbook({
       classes: [
@@ -41,7 +44,7 @@ describe("school Excel best-two rules", () => {
       period: { id: "exam", name: "November 2026", month: "2026-11", status: "open", createdAt: "2026-11-01" },
       schoolName: "Kids Parliament Educational Centre",
       examDate: "",
-    }, Uint8Array.from(template).buffer);
+    });
     expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(["FORM 3 END OF MONTH", "FORM 2 END OF MONTH"]);
     expect(workbook.worksheets[0]?.getCell("P6").result).toBe(80);
     expect(workbook.worksheets[1]?.getCell("F5").fill).toEqual(workbook.worksheets[0]?.getCell("F5").fill);

@@ -32,113 +32,96 @@ function uniqueSheetName(className: string, usedNames: Set<string>) {
   return name;
 }
 
-function copyTemplateSheet(
-  workbook: import("exceljs").Workbook,
-  template: import("exceljs").Worksheet,
-  name: string,
-) {
-  const sheet = workbook.addWorksheet(name);
-  sheet.properties = structuredClone(template.properties);
-  sheet.pageSetup = structuredClone(template.pageSetup);
-  sheet.views = structuredClone(template.views);
-  sheet.headerFooter = structuredClone(template.headerFooter);
-  sheet.state = template.state;
-  template.columns.forEach((source, index) => {
-    const target = sheet.getColumn(index + 1);
-    if (source.width !== undefined) target.width = source.width;
-    if (source.hidden !== undefined) target.hidden = source.hidden;
-    if (source.outlineLevel !== undefined) target.outlineLevel = source.outlineLevel;
-    target.style = structuredClone(source.style ?? {});
+type ExcelJSModule = typeof import("exceljs");
+type Worksheet = import("exceljs").Worksheet;
+
+const NAVY = "FF002060";
+const HEADER_LABELS = ["English", "Maths", "Science", "Social", "R.M.E", "Twi", "C.Tech", "French", "Comp", "C.Art", "BEST TWO", ""];
+const COLUMN_WIDTHS = [6, 19, 8, 14, 32, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9];
+const thin = { style: "thin" as const, color: { argb: NAVY } };
+const box = { top: thin, left: thin, bottom: thin, right: thin };
+const bodyFont = { name: "Cambria", size: 11, color: { argb: "FF000000" } };
+
+// Built from scratch (no template file) so no foreign theme, print or note parts reach Excel.
+function addClassSheet(workbook: import("exceljs").Workbook, name: string, schoolName: string) {
+  const sheet = workbook.addWorksheet(name, {
+    views: [{ state: "frozen", xSplit: 5, ySplit: 5, showGridLines: false }],
+    pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "1:5" },
   });
-  for (let rowNumber = 1; rowNumber <= 5; rowNumber++) {
-    const sourceRow = template.getRow(rowNumber);
-    const targetRow = sheet.getRow(rowNumber);
-    targetRow.height = sourceRow.height;
-    targetRow.hidden = sourceRow.hidden;
-    for (let columnNumber = 1; columnNumber <= 17; columnNumber++) {
-      const sourceCell = sourceRow.getCell(columnNumber);
-      const targetCell = targetRow.getCell(columnNumber);
-      targetCell.value = sourceCell.value;
-      targetCell.style = structuredClone(sourceCell.style);
+  COLUMN_WIDTHS.forEach((width, index) => { sheet.getColumn(index + 1).width = width; });
+  [30, 22, 16, 24, 24].forEach((height, index) => { sheet.getRow(index + 1).height = height; });
+  const title = sheet.getCell("A1");
+  title.value = schoolName.toUpperCase();
+  title.font = { name: "Cambria", size: 18, bold: true, color: { argb: NAVY } };
+  title.alignment = { horizontal: "center", vertical: "middle" };
+  const subtitle = sheet.getCell("A2");
+  subtitle.value = "RECORDS ON SPECIAL MONTHLY / MOCK EXAMINATION";
+  subtitle.font = { name: "Cambria", size: 15, bold: true, color: { argb: NAVY } };
+  subtitle.alignment = { horizontal: "center", vertical: "middle" };
+  const headerFont = { name: "Cambria", size: 10, bold: true, color: { argb: "FF000000" } };
+  ["NO.", "EXAMINATION DATE", "YEAR", "MONTH", "STUDENT'S NAME", "SUBJECTS"].forEach((label, index) => { sheet.getRow(4).getCell(index + 1).value = label; });
+  HEADER_LABELS.forEach((label, index) => { if (label) sheet.getRow(5).getCell(index + 6).value = label; });
+  for (let row = 4; row <= 5; row++) {
+    for (let col = 1; col <= 17; col++) {
+      const cell = sheet.getRow(row).getCell(col);
+      cell.font = row === 5 && col >= 6 ? { ...headerFont, size: 11 } : headerFont;
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: row === 5 && col >= 6 ? "FFD9D9D9" : "FFFFFFFF" } };
+      cell.border = box;
+      cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     }
   }
-  for (const merge of template.model.merges ?? []) sheet.mergeCells(merge);
+  for (const range of ["A1:Q1", "A2:Q3", "A4:A5", "B4:B5", "C4:C5", "D4:D5", "E4:E5", "F4:Q4", "P5:Q5"]) sheet.mergeCells(range);
   return sheet;
 }
 
-export async function buildSchoolScoreWorkbook(input: SchoolScoreExport, templateBytes?: ArrayBuffer) {
+export async function buildSchoolScoreWorkbook(input: SchoolScoreExport) {
   if (!input.classes.length) throw new Error("There are no classes to export.");
-  const ExcelJS = await import("exceljs");
+  const ExcelJS: ExcelJSModule = await import("exceljs");
   const workbook = new ExcelJS.Workbook();
-  let bytes = templateBytes;
-  if (!bytes) {
-    const response = await fetch("/downloads/school-scores-template.xlsx");
-    if (!response.ok) throw new Error("The school Excel template could not be loaded. Please try again.");
-    bytes = await response.arrayBuffer();
-  }
-  await workbook.xlsx.load(bytes);
-  // Comments (VML notes) from ExcelJS make desktop Excel "repair" the file and drop all rows, so strip them.
-  workbook.worksheets.forEach((sheet) => sheet.eachRow({ includeEmpty: true }, (row) => row.eachCell({ includeEmpty: true }, (cell) => { if (cell.note) cell.note = undefined as never; })));
-  const template = workbook.worksheets[0];
-  if (!template) throw new Error("The school Excel template is missing its worksheet.");
-  const usedNames = new Set<string>();
-  const sheets = input.classes.map((classData, index) => {
-    const name = uniqueSheetName(classData.className, usedNames);
-    if (index === 0) {
-      template.name = name;
-      return template;
-    }
-    return copyTemplateSheet(workbook, template, name);
-  });
+  workbook.creator = input.schoolName;
   workbook.calcProperties.fullCalcOnLoad = true;
+  const usedNames = new Set<string>();
   const periodDate = new Date(`${input.period.month}-01T00:00:00Z`);
   const examDate = input.examDate ? new Date(`${input.examDate}T00:00:00Z`) : null;
   const displayDate = examDate ?? periodDate;
   const year = Number.isNaN(displayDate.getTime()) ? "" : String(displayDate.getUTCFullYear());
   const month = Number.isNaN(displayDate.getTime()) ? "" : displayDate.toLocaleString("en-GB", { month: "long", timeZone: "UTC" });
 
-  input.classes.forEach((classData, index) => {
-    const sheet = sheets[index];
-    if (!sheet) return;
-    sheet.getCell("A1").value = input.schoolName.toUpperCase();
+  for (const classData of input.classes) {
+    const sheet: Worksheet = addClassSheet(workbook, uniqueSheetName(classData.className, usedNames), input.schoolName);
     const scores = new Map(classData.scores.filter((score) => score.periodId === input.period.id).map((score) => [`${score.studentId}:${score.subjectId}`, score.value]));
     classData.students.forEach((student, studentIndex) => {
       const rowNumber = studentIndex + 6;
-      const values = SCHOOL_SCORE_SUBJECT_IDS.map((id) => scores.get(`${student.id}:${id}`) ?? null);
-      const row = sheet.getRow(rowNumber);
-      row.values = [studentIndex + 1, examDate, null, null, student.fullName, ...values.map((value) => value === "absent" ? 0 : value)];
-      row.height = 24;
-      row.eachCell({ includeEmpty: true }, (cell) => {
-        cell.font = { ...sheet.getCell("F5").font, bold: false };
-        cell.border = sheet.getCell("F5").border;
-        cell.alignment = { vertical: "middle", horizontal: Number(cell.col) === 5 ? "left" : "center", wrapText: true };
+      // Absent students count as 0 so every score cell stays numeric.
+      const values = SCHOOL_SCORE_SUBJECT_IDS.map((id) => {
+        const value = scores.get(`${student.id}:${id}`);
+        return value === "absent" ? 0 : value ?? null;
       });
-      sheet.getCell(`B${rowNumber}`).numFmt = "dd/mm/yyyy";
-      sheet.getCell(`C${rowNumber}`).value = { formula: `IF(B${rowNumber}="","${year}",TEXT(B${rowNumber},"YYYY"))`, result: year };
-      sheet.getCell(`D${rowNumber}`).value = { formula: `IF(B${rowNumber}="","${month}",TEXT(B${rowNumber},"MMMM"))`, result: month };
-      const numericOthers = values.slice(4).map((value) => value === "absent" ? 0 : value).filter((value): value is number => typeof value === "number").sort((a, b) => b - a);
-      for (const rank of [1, 2]) {
-        const cell = sheet.getCell(`${rank === 1 ? "P" : "Q"}${rowNumber}`);
-        cell.value = {
+      const row = sheet.getRow(rowNumber);
+      row.height = 24;
+      row.getCell(1).value = studentIndex + 1;
+      if (examDate) row.getCell(2).value = examDate;
+      row.getCell(3).value = { formula: `IF(B${rowNumber}="","${year}",TEXT(B${rowNumber},"YYYY"))`, result: year };
+      row.getCell(4).value = { formula: `IF(B${rowNumber}="","${month}",TEXT(B${rowNumber},"MMMM"))`, result: month };
+      row.getCell(5).value = student.fullName;
+      values.forEach((value, index) => { if (value !== null) row.getCell(index + 6).value = value; });
+      const numericOthers = values.slice(4).filter((value): value is number => typeof value === "number").sort((a, b) => b - a);
+      [1, 2].forEach((rank) => {
+        const best = numericOthers[rank - 1];
+        row.getCell(15 + rank).value = {
           formula: `IF(COUNT($J${rowNumber}:$O${rowNumber})<${rank},"",LARGE($J${rowNumber}:$O${rowNumber},${rank}))`,
-          ...(numericOthers[rank - 1] === undefined ? {} : { result: numericOthers[rank - 1] }),
+          ...(best === undefined ? {} : { result: best }),
         };
-        cell.font = { ...sheet.getCell("F5").font, bold: true };
-        cell.border = sheet.getCell("F5").border;
-        cell.alignment = { vertical: "middle", horizontal: "center" };
+      });
+      for (let col = 1; col <= 17; col++) {
+        const cell = row.getCell(col);
+        cell.font = { ...bodyFont, bold: col >= 16 };
+        cell.border = box;
+        cell.alignment = { vertical: "middle", horizontal: col === 5 ? "left" : "center", wrapText: col === 5 };
       }
+      row.getCell(2).numFmt = "dd/mm/yyyy";
     });
-    sheet.views = [{ state: "frozen", xSplit: 5, ySplit: 5, showGridLines: false }];
-    sheet.pageSetup = {
-      ...sheet.pageSetup,
-      orientation: "landscape",
-      fitToPage: true,
-      fitToWidth: 1,
-      fitToHeight: 0,
-      printArea: `A1:Q${Math.max(5, classData.students.length + 5)}`,
-      printTitlesRow: "1:5",
-    };
-  });
+  }
   return workbook;
 }
 
