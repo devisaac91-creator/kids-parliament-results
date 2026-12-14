@@ -106,7 +106,7 @@ export async function buildSchoolScoreWorkbook(input: SchoolScoreExport, templat
       const rowNumber = studentIndex + 6;
       const values = SCHOOL_SCORE_SUBJECT_IDS.map((id) => scores.get(`${student.id}:${id}`) ?? null);
       const row = sheet.getRow(rowNumber);
-      row.values = [studentIndex + 1, examDate, null, null, student.fullName, ...values.map((value) => value === "absent" ? "ABS" : value)];
+      row.values = [studentIndex + 1, examDate, null, null, student.fullName, ...values.map((value) => value === "absent" ? 0 : value)];
       row.height = 24;
       row.eachCell({ includeEmpty: true }, (cell) => {
         cell.font = { ...sheet.getCell("F5").font, bold: false };
@@ -116,7 +116,7 @@ export async function buildSchoolScoreWorkbook(input: SchoolScoreExport, templat
       sheet.getCell(`B${rowNumber}`).numFmt = "dd/mm/yyyy";
       sheet.getCell(`C${rowNumber}`).value = { formula: `IF(B${rowNumber}="","${year}",TEXT(B${rowNumber},"YYYY"))`, result: year };
       sheet.getCell(`D${rowNumber}`).value = { formula: `IF(B${rowNumber}="","${month}",TEXT(B${rowNumber},"MMMM"))`, result: month };
-      const numericOthers = values.slice(4).filter((value): value is number => typeof value === "number").sort((a, b) => b - a);
+      const numericOthers = values.slice(4).map((value) => value === "absent" ? 0 : value).filter((value): value is number => typeof value === "number").sort((a, b) => b - a);
       for (const rank of [1, 2]) {
         const cell = sheet.getCell(`${rank === 1 ? "P" : "Q"}${rowNumber}`);
         cell.value = {
