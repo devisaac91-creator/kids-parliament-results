@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Keep all screen data access in API hooks; the single API entry selects the mock or inactive HTTP adapter so screens remain replaceable.
+- Encode picker option values before passing them to Radix, which reserves empty strings; isolate score-list suspense and key entries by exam, class and subject to keep selectors visible and drafts separate.
 - Render mock-dependent content after hydration because localStorage sessions exist only in the browser; use Query suspense boundaries for initial reads.
 - Use TanStack file routes with shared role layouts and URL search parameters for filters; the template's router is fixed.
 - Load the spreadsheet library only for import/export so phone users do not download it on initial navigation.
