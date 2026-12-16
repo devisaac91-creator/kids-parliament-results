@@ -35,5 +35,6 @@ use the editor.
 - Use TanStack file routes with shared role layouts and URL search parameters for filters; the template's router is fixed.
 - Load the spreadsheet library only for import/export so phone users do not download it on initial navigation.
 - Build styled score workbooks from scratch in a lazy ExcelJS export module (no template file), with cached formula results and full recalculation; template round-trips carried theme, print and note parts that made desktop Excel repair and empty the file.
+- Preserve each student's stored `rosterPosition` across student lists, score entry, slips and exports; bulk imports keep file order and new or moved students append to the destination class.
 - Target Vercel with Nitro's `vercel` preset only when `VERCEL` is set, preserving Lovable's Cloudflare build elsewhere; Neon credentials must remain server-only.
 - Keep server API code in `server/`, never a root `api/` folder: Vercel would build it as a second, conflicting function beside the Nitro output.

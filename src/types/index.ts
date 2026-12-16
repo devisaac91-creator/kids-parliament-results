@@ -19,6 +19,8 @@ export interface Student {
   fullName: string;
   gender: Gender;
   classId: string;
+  /** 1-based row in the school's class list; 0 means a legacy unordered record. */
+  rosterPosition: number;
   parentCode: string;
   status: StudentStatus;
   createdAt: string;

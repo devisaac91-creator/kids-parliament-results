@@ -1,4 +1,5 @@
 import type { ExamPeriod, Score, Student } from "@/types";
+import { compareStudentsByRoster } from "@/lib/student-order";
 
 // This order matches the school's workbook; J:O contains only non-core subjects.
 export const SCHOOL_SCORE_SUBJECT_IDS = ["eng", "math", "sci", "soc", "rme", "ghl", "ctech", "french", "comp", "cad"] as const;
@@ -90,7 +91,7 @@ export async function buildSchoolScoreWorkbook(input: SchoolScoreExport) {
   for (const classData of input.classes) {
     const sheet: Worksheet = addClassSheet(workbook, uniqueSheetName(classData.className, usedNames), input.schoolName);
     const scores = new Map(classData.scores.filter((score) => score.periodId === input.period.id).map((score) => [`${score.studentId}:${score.subjectId}`, score.value]));
-    classData.students.forEach((student, studentIndex) => {
+    [...classData.students].sort(compareStudentsByRoster).forEach((student, studentIndex) => {
       const rowNumber = studentIndex + 6;
       // Absent students count as 0 so every score cell stays numeric.
       const values = SCHOOL_SCORE_SUBJECT_IDS.map((id) => {

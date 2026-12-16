@@ -1,5 +1,6 @@
 // Lightweight CSV / Excel helpers. The Excel library loads only when used.
 import { SUBJECTS } from "../constants";
+import { compareStudentsByRoster } from "./student-order";
 import type { ExamPeriod, Score, ScoreValue, Student } from "../types";
 
 export type Cell = string | number;
@@ -70,7 +71,7 @@ export function buildMonthlyScoreRows(
     [],
     ["NO.", "EXAMINATION DATE", "YEAR", "MONTH", "STUDENT'S NAME", "SUBJECTS"],
     ["", "", "", "", "", ...TEMPLATE_SUBJECTS.map((subject) => subject.label), "BEST TWO", ""],
-    ...students.map((student, index) => {
+    ...[...students].sort(compareStudentsByRoster).map((student, index) => {
       const subjectScores = scoresByStudent.get(student.id) ?? new Map<string, ScoreValue>();
       const subjectValues = TEMPLATE_SUBJECTS.map(({ id }) => {
         const value = subjectScores.get(id);

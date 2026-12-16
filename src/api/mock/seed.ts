@@ -63,7 +63,7 @@ export function createSeed(): MockDb {
       do { name = `${pick(gender === "M" ? MALE : FEMALE)} ${pick(LAST)}`; } while (used.has(name));
       used.add(name);
       const id = `s${c.level}-${String(i + 1).padStart(2, "0")}`;
-      students.push({ id, fullName: name, gender, classId: c.id, parentCode: makeParentCode(r), status: "active", createdAt: now });
+      students.push({ id, fullName: name, gender, classId: c.id, rosterPosition: i + 1, parentCode: makeParentCode(r), status: "active", createdAt: now });
       ability[id] = 30 + r() * 55;
     }
   });

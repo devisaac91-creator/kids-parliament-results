@@ -101,6 +101,7 @@ function mapStudent(row: Record<string, any>): Student {
     fullName: String(row["full_name"]),
     gender,
     classId: String(row["class_id"]),
+    rosterPosition: Number(row["roster_position"] ?? 0),
     parentCode: String(row["parent_code"]),
     status: row["status"] as Student["status"],
     createdAt: iso(row["created_at"]),
@@ -253,7 +254,7 @@ async function clearRateLimit(sql: Sql, bucket: RateBucket, keyHash: string) {
 
 async function getClassInputs(sql: Sql, classId: string, periodId: string) {
   const [period, classroom] = await Promise.all([findPeriod(sql, periodId), findClass(sql, classId)]);
-  const studentRows = await sql`SELECT * FROM students WHERE class_id = ${classId} AND status = 'active' ORDER BY full_name`;
+  const studentRows = await sql`SELECT * FROM students WHERE class_id = ${classId} AND status = 'active' ORDER BY roster_position, full_name, id`;
   const students = (studentRows as Record<string, any>[]).map(mapStudent);
   const scoreRows = await sql`
     SELECT s.* FROM scores s
@@ -291,15 +292,41 @@ async function createStudent(sql: Sql, input: NewStudent): Promise<Student> {
   if (!input.fullName.trim()) fail(400, "VALIDATION", "Full name is required.");
   const gender = input.gender === "M" ? "Male" : "Female";
   const rows = await sql`
-    INSERT INTO students (admission_no, full_name, gender, class_id, parent_code)
-    VALUES (${makeAdmissionNo()}, ${input.fullName.trim()}, ${gender}, ${input.classId}, ${makeParentCode()})
+    INSERT INTO students (admission_no, full_name, gender, class_id, parent_code, roster_position)
+    VALUES (
+      ${makeAdmissionNo()}, ${input.fullName.trim()}, ${gender}, ${input.classId}, ${makeParentCode()},
+      (SELECT GREATEST(COALESCE(MAX(roster_position), 0), COUNT(*)) + 1 FROM students WHERE class_id = ${input.classId})
+    )
     RETURNING *
   `;
   return mapStudent(rows[0] as Record<string, any>);
 }
 
+let rosterSchemaReady: Promise<void> | undefined;
+
+// Older Neon databases predate class-list positions; add them without replacing school data.
+async function ensureRosterSchema(sql: Sql) {
+  rosterSchemaReady ??= (async () => {
+    await sql`ALTER TABLE students ADD COLUMN IF NOT EXISTS roster_position INTEGER`;
+    await sql`
+      WITH numbered AS (
+        SELECT id, ROW_NUMBER() OVER (PARTITION BY class_id ORDER BY full_name, id) AS position
+        FROM students WHERE roster_position IS NULL OR roster_position <= 0
+      )
+      UPDATE students SET roster_position = numbered.position + 1000
+      FROM numbered WHERE students.id = numbered.id
+    `;
+    await sql`CREATE INDEX IF NOT EXISTS idx_students_class_roster ON students(class_id, roster_position, full_name)`;
+  })().catch((error: unknown) => {
+    rosterSchemaReady = undefined;
+    throw error;
+  });
+  return rosterSchemaReady;
+}
+
 async function handle(req: VercelRequest, res: VercelResponse) {
   const sql = getSql();
+  await ensureRosterSchema(sql);
   const method = req.method ?? "GET";
   const path = apiPath(req.url);
   const body = objectBody(req.body);
@@ -470,11 +497,12 @@ async function handle(req: VercelRequest, res: VercelResponse) {
     };
     const rows = await sql`
       SELECT s.* FROM students s
+      JOIN classes c ON c.id = s.class_id
       WHERE (${filter.classId ?? null}::uuid IS NULL OR s.class_id = ${filter.classId ?? null}::uuid)
         AND (${filter.search ?? null}::text IS NULL OR s.full_name ILIKE '%' || ${filter.search ?? ""} || '%' OR s.parent_code ILIKE '%' || ${filter.search ?? ""} || '%')
         AND (${filter.includeInactive ?? false} OR s.status = 'active')
         AND (${user.role === "admin"} OR s.class_id IN (SELECT class_id FROM teacher_assignments WHERE teacher_id = ${user.id}))
-      ORDER BY s.full_name
+      ORDER BY c.level, s.roster_position, s.full_name, s.id
     `;
     return res.json((rows as Record<string, any>[]).map(mapStudent));
   }
@@ -517,7 +545,12 @@ async function handle(req: VercelRequest, res: VercelResponse) {
     const destination = await findClass(sql, classId);
     for (const id of ids) {
       const student = await findStudent(sql, id);
-      await sql`UPDATE students SET class_id = ${classId} WHERE id = ${student.id}`;
+      await sql`
+        UPDATE students
+        SET class_id = ${classId},
+          roster_position = (SELECT GREATEST(COALESCE(MAX(roster_position), 0), COUNT(*)) + 1 FROM students WHERE class_id = ${classId})
+        WHERE id = ${student.id}
+      `;
       await audit(sql, user, "student.move", "student", student.id, `Moved ${student.fullName} to ${destination.name}`, student.classId, classId);
     }
     return res.status(204).end();
@@ -674,7 +707,7 @@ async function handle(req: VercelRequest, res: VercelResponse) {
       JOIN students st ON st.id = s.student_id
       WHERE s.period_id = ${periodId} AND st.class_id = ${classId} AND st.status = 'active'
         AND (${subjectId ?? null}::text IS NULL OR s.subject_id = ${subjectId ?? null})
-      ORDER BY st.full_name
+      ORDER BY st.roster_position, st.full_name, st.id
     `;
     return res.json((rows as Record<string, any>[]).map(mapScore));
   }

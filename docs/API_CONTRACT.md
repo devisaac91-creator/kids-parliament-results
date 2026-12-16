@@ -13,7 +13,7 @@ The browser calls same-origin `/api` endpoints with JSON and cookie credentials.
 - `POST /api/classes` `{ name, level }` -> `ClassRoom`
 - `PATCH /api/classes/:id` `{ name }` -> `ClassRoom`
 - `POST /api/classes/:id/promote` -> `{ moved, graduated }`
-- `GET /api/students?classId=&search=&includeInactive=` -> `Student[]`
+- `GET /api/students?classId=&search=&includeInactive=` -> `Student[]`, grouped by class level and ordered by each student's `rosterPosition`
 - `GET /api/students/:id` -> `Student`
 - `POST /api/students` `{ fullName, gender, classId }` -> `Student`
 - `POST /api/students/bulk` `{ classId, rows }` -> `Student[]`

@@ -1,5 +1,7 @@
 # Finish Kids Parliament Results
 - [x] Match the supplied admin Excel template and verify automatic best-two formulas and downloads
+- [x] Preserve the supplied spreadsheet's class-list order in the app and exports
+- [ ] Apply `docs/NEON_STUDENT_ORDER.sql` to the live Neon database and redeploy Vercel
 - [x] Add Vercel deployment configuration and clear application build errors
 - [ ] Confirm the hosted site after the user pushes and redeploys on Vercel
 - [ ] Public sign-in, teacher signup, and parent results

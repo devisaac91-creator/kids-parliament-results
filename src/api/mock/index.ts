@@ -1,6 +1,7 @@
 // In-memory + localStorage mock of the Api. Enforces the same rules a real server must.
 import { PARENT_LOCKOUT_MS, PARENT_MAX_ATTEMPTS, SUBJECTS } from "@/constants";
 import { buildClassAnalysis, buildSlip, buildSubjectReport, type ScoreMatrix } from "@/lib/analysis";
+import { compareStudentsByRoster, nextRosterPosition } from "@/lib/student-order";
 import { ApiError } from "@/api/errors";
 import type { Api } from "@/api/types";
 import type { ExamPeriod, ExamPeriodStatus, ScoreValue, Student, User } from "@/types";
@@ -16,13 +17,21 @@ function load(): MockDb {
   if (db) return db;
   if (hasWindow) {
     const raw = localStorage.getItem(DB_KEY);
-    if (raw) { try { db = JSON.parse(raw) as MockDb; return db; } catch { /* reseed */ } }
+    if (raw) { try { db = JSON.parse(raw) as MockDb; normalizeRosterPositions(db); persist(); return db; } catch { /* reseed */ } }
   }
   db = createSeed();
   persist();
   return db;
 }
 function persist() { if (hasWindow && db) localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+function normalizeRosterPositions(data: MockDb) {
+  const nextByClass = new Map<string, number>();
+  for (const student of data.students) {
+    const next = nextByClass.get(student.classId) ?? 1;
+    if (!Number.isInteger(student.rosterPosition) || student.rosterPosition <= 0) student.rosterPosition = next;
+    nextByClass.set(student.classId, Math.max(next + 1, student.rosterPosition + 1));
+  }
+}
 const wait = (ms = 150) => new Promise((r) => setTimeout(r, ms));
 const uid = (p: string) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const nowIso = () => new Date().toISOString();
@@ -47,7 +56,7 @@ function log(actor: MockUser, action: string, entity: string, entityId: string, 
 const findPeriod = (id: string) => { const p = load().periods.find((x) => x.id === id); if (!p) throw new ApiError("NOT_FOUND", "Exam period not found."); return p; };
 const findClass = (id: string) => { const c = load().classes.find((x) => x.id === id); if (!c) throw new ApiError("NOT_FOUND", "Class not found."); return c; };
 const findStudent = (id: string) => { const s = load().students.find((x) => x.id === id); if (!s) throw new ApiError("NOT_FOUND", "Student not found."); return s; };
-const activeIn = (classId: string) => load().students.filter((s) => s.classId === classId && s.status === "active").sort((a, b) => a.fullName.localeCompare(b.fullName));
+const activeIn = (classId: string) => load().students.filter((s) => s.classId === classId && s.status === "active").sort(compareStudentsByRoster);
 
 function matrixFor(periodId: string, students: Student[]): ScoreMatrix {
   const d = load(); const m: ScoreMatrix = {};
@@ -127,18 +136,19 @@ export const mockApi: Api = {
       if (!f.includeInactive) list = list.filter((s) => s.status === "active");
       if (f.classId) list = list.filter((s) => s.classId === f.classId);
       if (f.search) { const q = f.search.toLowerCase(); list = list.filter((s) => s.fullName.toLowerCase().includes(q) || s.parentCode.toLowerCase().includes(q)); }
-      return [...list].sort((a, b) => a.fullName.localeCompare(b.fullName));
+      return [...list].sort(compareStudentsByRoster);
     },
     async get(id) { await wait(); requireUser("admin"); return findStudent(id); },
     async create(input) {
       await wait(); const u = requireUser("admin"); findClass(input.classId);
       if (!input.fullName.trim()) throw new ApiError("VALIDATION", "Full name is required.");
-      const s: Student = { id: uid("s"), fullName: input.fullName.trim(), gender: input.gender, classId: input.classId, parentCode: makeParentCode(), status: "active", createdAt: nowIso() };
+      const s: Student = { id: uid("s"), fullName: input.fullName.trim(), gender: input.gender, classId: input.classId, rosterPosition: nextRosterPosition(load().students, input.classId), parentCode: makeParentCode(), status: "active", createdAt: nowIso() };
       load().students.push(s); log(u, "student.create", "student", s.id, `Added ${s.fullName}`); persist(); return s;
     },
     async bulkCreate(classId, rows) {
       await wait(300); const u = requireUser("admin"); const c = findClass(classId);
-      const created = rows.map((r) => ({ id: uid("s"), fullName: r.fullName.trim(), gender: r.gender, classId, parentCode: makeParentCode(), status: "active" as const, createdAt: nowIso() }));
+      let rosterPosition = nextRosterPosition(load().students, classId);
+      const created: Student[] = rows.map((r) => ({ id: uid("s"), fullName: r.fullName.trim(), gender: r.gender, classId, rosterPosition: rosterPosition++, parentCode: makeParentCode(), status: "active", createdAt: nowIso() }));
       load().students.push(...created); log(u, "student.bulk_create", "class", classId, `Added ${created.length} students to ${c.name}`); persist(); return created;
     },
     async update(id, patch) {
@@ -148,7 +158,7 @@ export const mockApi: Api = {
     },
     async move(ids, classId) {
       await wait(); const u = requireUser("admin"); const c = findClass(classId);
-      ids.forEach((id) => { const s = findStudent(id); const from = findClass(s.classId).name; s.classId = classId; log(u, "student.move", "student", id, `Moved ${s.fullName}`, from, c.name); });
+      ids.forEach((id) => { const s = findStudent(id); const from = findClass(s.classId).name; s.rosterPosition = nextRosterPosition(load().students, classId); s.classId = classId; log(u, "student.move", "student", id, `Moved ${s.fullName}`, from, c.name); });
       persist();
     },
     async withdraw(id) {
